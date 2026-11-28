@@ -39,7 +39,7 @@ final class Text {
 		try {
 			$html = self::fetchPublicPage($url);
 		} catch (\Throwable $e) {
-			\Minz_Log::notice('hi-core: page non récupérée (' . $e->getMessage() . ')');
+			\Minz_Log::notice('hi-core: page not fetched (' . $e->getMessage() . ')');
 			return '';
 		}
 		return $html === '' ? '' : self::extractMainText($html);
@@ -109,7 +109,7 @@ final class Text {
 			$scheme = strtolower((string)($parts['scheme'] ?? ''));
 			$host = (string)($parts['host'] ?? '');
 			if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
-				throw new \RuntimeException('adresse non HTTP');
+				throw new \RuntimeException('not an HTTP address');
 			}
 			$port = isset($parts['port']) ? (int)$parts['port'] : ($scheme === 'https' ? 443 : 80);
 			$ip = self::publicIp($host);
@@ -151,11 +151,11 @@ final class Text {
 				throw new \RuntimeException('HTTP ' . $status);
 			}
 			if ($type !== '' && !str_contains($type, 'html')) {
-				throw new \RuntimeException('contenu non HTML');
+				throw new \RuntimeException('not HTML content');
 			}
 			return $body;
 		}
-		throw new \RuntimeException('trop de redirections');
+		throw new \RuntimeException('too many redirects');
 	}
 
 	private static function publicIp(string $host): string {
@@ -166,11 +166,11 @@ final class Text {
 			$ips = gethostbynamel($host) ?: [];
 		}
 		if ($ips === []) {
-			throw new \RuntimeException('nom de domaine introuvable');
+			throw new \RuntimeException('unknown domain name');
 		}
 		foreach ($ips as $ip) {
 			if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-				throw new \RuntimeException('adresse non publique refusée');
+				throw new \RuntimeException('non-public address refused');
 			}
 		}
 		return $ips[0];

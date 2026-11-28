@@ -13,6 +13,7 @@ Shared base for the hi-* extensions. It talks to the [1min.ai](https://1min.ai) 
 - Default model, default language, timeout and token limit
 - Usage tracking: calls, tokens and estimated credits per extension
 - Connection test from the configuration page
+- Interface in English, French, German, Spanish and Ukrainian (follows the FreshRSS language)
 
 ### Installation
 
@@ -33,6 +34,7 @@ Base commune des extensions hi-*. Elle dialogue avec l’API [1min.ai](https://1
 - Modèle par défaut, langue par défaut, délai d’attente et limite de jetons
 - Suivi de la consommation : appels, jetons et crédits estimés par extension
 - Test de connexion depuis la page de configuration
+- Interface en anglais, français, allemand, espagnol et ukrainien (suit la langue de FreshRSS)
 
 ### Installation
 

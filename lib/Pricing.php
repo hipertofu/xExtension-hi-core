@@ -11,9 +11,8 @@ final class Pricing {
 	/** Average number of words per token, used to turn token usage into credits. */
 	public const WORDS_PER_TOKEN = 0.75;
 
+	/** Default rates; defaultCsv() puts a translated comment header above them. */
 	public const DEFAULT_CSV = <<<'CSV'
-# id_modèle;crédits_entrée;crédits_sortie;contexte_mots   (crédits pour 500 mots)
-# Les lignes approximatives sont marquées « ~ » : corrige-les si ton tableau 1min.ai diffère.
 gpt-4o-mini;300;1201;170667
 gpt-4o;5003;20010;170667
 gpt-4.1-mini;800;3202;1396768
@@ -112,8 +111,13 @@ CSV;
 		return round(($inWords / 500) * $rate['in'] + ($outWords / 500) * $rate['out'], 1);
 	}
 
+	/** Default cost table as shown in the configuration page, with its help lines in the user's language. */
+	public static function defaultCsv(): string {
+		return \_t('ext.hi_core.csv_header') . "\n" . self::DEFAULT_CSV;
+	}
+
 	public static function formatNumber(float $value): string {
 		$decimals = $value < 10 && floor($value) !== $value ? 1 : 0;
-		return number_format($value, $decimals, ',', "\u{202F}");
+		return number_format($value, $decimals, \_t('ext.hi_core.number.decimal'), \_t('ext.hi_core.number.thousands'));
 	}
 }

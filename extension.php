@@ -48,6 +48,7 @@ final class HiCoreExtension extends Minz_Extension {
 	#[\Override]
 	public function init(): void {
 		parent::init();
+		$this->registerTranslates();
 		$this->registerHook(Minz_HookType::JsVars, [$this, 'jsVars']);
 		Minz_View::appendStyle($this->getFileUrl('hi-core.css'));
 		Minz_View::appendScript($this->getFileUrl('hi-core.js'), cond: false, defer: true, async: false);
@@ -75,8 +76,13 @@ final class HiCoreExtension extends Minz_Extension {
 	}
 
 	public function defaultLanguage(): string {
-		$lang = $this->getUserConfigurationString('language') ?? 'fr';
-		return isset(self::LANGUAGES[$lang]) ? $lang : 'fr';
+		$lang = $this->getUserConfigurationString('language') ?? '';
+		if (isset(self::LANGUAGES[$lang])) {
+			return $lang;
+		}
+		// Not set yet: the language of the FreshRSS interface, when it is in the list.
+		$ui = substr(Minz_Translate::language(), 0, 2);
+		return isset(self::LANGUAGES[$ui]) ? $ui : 'en';
 	}
 
 	public function timeout(): int {
@@ -89,7 +95,7 @@ final class HiCoreExtension extends Minz_Extension {
 
 	public function pricingCsv(): string {
 		$csv = $this->getUserConfigurationString('pricing');
-		return ($csv === null || trim($csv) === '') ? HiCore\Pricing::DEFAULT_CSV : $csv;
+		return ($csv === null || trim($csv) === '') ? HiCore\Pricing::defaultCsv() : $csv;
 	}
 
 	/** @return array<string,array{in:float,out:float,context:int,approx:bool}> */
@@ -106,7 +112,7 @@ final class HiCoreExtension extends Minz_Extension {
 	}
 
 	public static function languagePromptName(string $code): string {
-		return self::LANGUAGES[$code][1] ?? 'French';
+		return self::LANGUAGES[$code][1] ?? 'English';
 	}
 
 	// ------------------------------------------------------------------ models
@@ -187,11 +193,9 @@ final class HiCoreExtension extends Minz_Extension {
 	public function costLabel(string $model): string {
 		$rate = $this->pricing()[$model] ?? null;
 		if ($rate === null) {
-			return 'coût inconnu';
+			return _t('ext.hi_core.cost.unknown');
 		}
-		return 'entrée ' . HiCore\Pricing::formatNumber($rate['in'])
-			. ' · sortie ' . HiCore\Pricing::formatNumber($rate['out'])
-			. ' cr./500 mots' . ($rate['approx'] ? ' (~)' : '');
+		return _t('ext.hi_core.cost.label', HiCore\Pricing::formatNumber($rate['in']), HiCore\Pricing::formatNumber($rate['out']), $rate['approx'] ? ' (~)' : '');
 	}
 
 	public function estimateCredits(string $model, int $promptTokens, int $completionTokens): ?float {
@@ -209,11 +213,11 @@ final class HiCoreExtension extends Minz_Extension {
 	 */
 	public function chat(array $messages, string $model = '', int $maxTokens = 0, ?array $responseFormat = null, string $source = 'hi', int $timeout = 0): array {
 		if (!$this->isReady()) {
-			throw new HiCore\ApiException('Clé API 1min.ai manquante : renseigne-la dans la configuration de hi-core.');
+			throw new HiCore\ApiException(_t('ext.hi_core.error.no_key'));
 		}
 		$model = $model !== '' ? $model : $this->defaultModel();
 		if (!self::isValidModelId($model)) {
-			throw new HiCore\ApiException('Identifiant de modèle invalide.');
+			throw new HiCore\ApiException(_t('ext.hi_core.error.bad_model_id'));
 		}
 		$maxTokens = $maxTokens > 0 ? min(32768, $maxTokens) : $this->maxTokens();
 		$timeout = $timeout > 0 ? min(120, $timeout) : $this->timeout();
@@ -274,7 +278,7 @@ final class HiCoreExtension extends Minz_Extension {
 			}
 			$this->saveFile(self::USAGE_FILE, (string)json_encode($usage, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 		} catch (\Throwable $e) {
-			Minz_Log::warning('hi-core: impossible d\'enregistrer la consommation (' . $e->getMessage() . ')');
+			Minz_Log::warning('hi-core: could not save the usage (' . $e->getMessage() . ')');
 		}
 	}
 
@@ -310,10 +314,10 @@ final class HiCoreExtension extends Minz_Extension {
 
 	/** Title / source / link lines placed before the article text in prompts. */
 	public static function articleHeader(FreshRSS_Entry $entry): string {
-		$lines = ['Titre : ' . html_entity_decode($entry->title(), ENT_QUOTES | ENT_HTML5, 'UTF-8')];
+		$lines = [_t('ext.hi_core.prompt.title', html_entity_decode($entry->title(), ENT_QUOTES | ENT_HTML5, 'UTF-8'))];
 		$feed = $entry->feed();
 		if ($feed !== null) {
-			$lines[] = 'Source : ' . html_entity_decode($feed->name(), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+			$lines[] = _t('ext.hi_core.prompt.source', html_entity_decode($feed->name(), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 		}
 		return implode("\n", $lines);
 	}
@@ -325,23 +329,23 @@ final class HiCoreExtension extends Minz_Extension {
 	 */
 	public static function ajaxGuard(Minz_Extension $caller): self {
 		if (!FreshRSS_Auth::hasAccess()) {
-			self::respondJson(403, ['error' => 'Session FreshRSS expirée : recharge la page.']);
+			self::respondJson(403, ['error' => _t('ext.hi_core.error.session')]);
 		}
 		if (!Minz_Request::isPost()) {
-			self::respondJson(405, ['error' => 'Requête invalide.']);
+			self::respondJson(405, ['error' => _t('ext.hi_core.error.request')]);
 		}
 		if (!FreshRSS_Auth::isCsrfOk()) {
-			self::respondJson(403, ['error' => 'Jeton de sécurité expiré : recharge la page.']);
+			self::respondJson(403, ['error' => _t('ext.hi_core.error.csrf')]);
 		}
 		if (!$caller->isEnabled()) {
-			self::respondJson(403, ['error' => 'L\'extension ' . $caller->getName() . ' n\'est pas activée.']);
+			self::respondJson(403, ['error' => _t('ext.hi_core.error.ext_disabled', $caller->getName())]);
 		}
 		$core = self::instance();
 		if ($core === null) {
-			self::respondJson(409, ['error' => 'Active l\'extension hi-core pour utiliser ' . $caller->getName() . '.']);
+			self::respondJson(409, ['error' => _t('ext.hi_core.error.core_disabled', $caller->getName())]);
 		}
 		if (!$core->isReady()) {
-			self::respondJson(409, ['error' => 'Renseigne ta clé API 1min.ai dans la configuration de hi-core.']);
+			self::respondJson(409, ['error' => _t('ext.hi_core.error.need_key')]);
 		}
 		return $core;
 	}
@@ -376,8 +380,23 @@ final class HiCoreExtension extends Minz_Extension {
 			'defaultLanguage' => $this->defaultLanguage(),
 			'models' => array_map(static fn (array $o): array => ['id' => $o['id'], 'label' => $o['label']], $this->modelOptions()),
 			'languages' => $languages,
+			'i18n' => self::jsTexts(),
 		];
 		return $vars;
+	}
+
+	/**
+	 * Texts used by hi-core.js, shared with the other hi-* scripts through HiCore.t().
+	 * @return array<string,string>
+	 */
+	private static function jsTexts(): array {
+		$keys = ['locale', 'unreachable', 'server_error', 'model_title', 'language_title', 'tokens', 'credits',
+			'cost_unknown', 'full_page', 'cached', 'copy', 'copied', 'failed', 'close'];
+		$texts = [];
+		foreach ($keys as $key) {
+			$texts[$key] = _t('ext.hi_core.js.' . $key);
+		}
+		return $texts;
 	}
 
 	// ----------------------------------------------------------- configuration
@@ -407,12 +426,12 @@ final class HiCoreExtension extends Minz_Extension {
 				return;
 			case 'reset_usage':
 				$this->removeFile(self::USAGE_FILE);
-				Minz_Request::setGoodNotification('Compteur de consommation remis à zéro.');
+				Minz_Request::setGoodNotification(_t('ext.hi_core.notif.usage_reset'));
 				return;
 			case 'reset_pricing':
 				$this->setUserConfigurationValue('pricing', null);
 				$this->rates = null;
-				Minz_Request::setGoodNotification('Barème des coûts remis par défaut.');
+				Minz_Request::setGoodNotification(_t('ext.hi_core.notif.pricing_reset'));
 				return;
 		}
 
@@ -435,7 +454,7 @@ final class HiCoreExtension extends Minz_Extension {
 		$this->setUserConfigurationValue('max_tokens', max(256, min(32768, Minz_Request::paramInt('max_tokens') ?: 4096)));
 
 		$pricing = is_string($_POST['pricing'] ?? null) ? str_replace("\r\n", "\n", $_POST['pricing']) : '';
-		if (trim($pricing) !== '' && $pricing !== HiCore\Pricing::DEFAULT_CSV) {
+		if (trim($pricing) !== '' && $pricing !== HiCore\Pricing::defaultCsv()) {
 			$this->setUserConfigurationValue('pricing', mb_substr($pricing, 0, 50000, 'UTF-8'));
 		} else {
 			$this->setUserConfigurationValue('pricing', null);
@@ -445,20 +464,20 @@ final class HiCoreExtension extends Minz_Extension {
 		if ($key !== '') {
 			$this->testConnection();
 		} else {
-			Minz_Request::setGoodNotification('Configuration hi-core enregistrée.');
+			Minz_Request::setGoodNotification(_t('ext.hi_core.notif.saved'));
 		}
 	}
 
 	private function testConnection(): void {
 		if (!$this->isReady()) {
-			Minz_Request::setBadNotification('Renseigne d\'abord ta clé API 1min.ai.');
+			Minz_Request::setBadNotification(_t('ext.hi_core.notif.key_first'));
 			return;
 		}
 		try {
 			$ids = $this->refreshModels();
-			Minz_Request::setGoodNotification('Connexion à 1min.ai réussie : ' . count($ids) . ' modèles disponibles.');
+			Minz_Request::setGoodNotification(_t('ext.hi_core.notif.test_ok', count($ids)));
 		} catch (\Throwable $e) {
-			Minz_Request::setBadNotification('Échec de la connexion : ' . $e->getMessage());
+			Minz_Request::setBadNotification(_t('ext.hi_core.notif.test_fail', $e->getMessage()));
 		}
 	}
 }

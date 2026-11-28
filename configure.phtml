@@ -3,6 +3,7 @@ declare(strict_types=1);
 /** @var HiCoreExtension $this */
 
 $e = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+$t = static fn (string $key, bool|float|int|string ...$args): string => _t('ext.hi_core.conf.' . $key, ...$args);
 $num = static fn (float $v): string => HiCore\Pricing::formatNumber($v);
 $hasKey = $this->isReady();
 $options = $this->modelOptions();
@@ -15,80 +16,78 @@ $defaultModel = $this->defaultModel();
 	<input type="hidden" name="_csrf" value="<?= FreshRSS_Auth::csrfToken() ?>" />
 
 	<p class="alert <?= $hasKey ? 'alert-success' : 'alert-warn' ?>">
-		<?= $hasKey
-			? 'Clé API enregistrée. Les extensions hi-summary, hi-translate et hi-tags utilisent ces réglages.'
-			: 'Renseigne ta clé API 1min.ai (créée sur app.1min.ai → API) pour activer les extensions hi-*.' ?>
+		<?= $e($hasKey ? $t('alert_ok') : $t('alert_key')) ?>
 	</p>
 
 	<fieldset>
-		<legend>Connexion à 1min.ai</legend>
+		<legend><?= $e($t('legend_connection')) ?></legend>
 
 		<div class="form-group">
-			<label class="group-name" for="hi_api_key">Clé API</label>
+			<label class="group-name" for="hi_api_key"><?= $e($t('api_key')) ?></label>
 			<div class="group-controls">
 				<input type="password" name="api_key" id="hi_api_key" class="w100" autocomplete="off"
-					placeholder="<?= $hasKey ? '•••••••• (enregistrée — laisse vide pour la garder)' : 'Colle ta clé 1min.ai ici' ?>" />
+					placeholder="<?= $e($hasKey ? $t('key_saved_placeholder') : $t('key_placeholder')) ?>" />
 				<?php if ($hasKey): ?>
 				<label class="checkbox" for="hi_clear_api_key">
-					<input type="checkbox" name="clear_api_key" id="hi_clear_api_key" value="1" /> Supprimer la clé enregistrée
+					<input type="checkbox" name="clear_api_key" id="hi_clear_api_key" value="1" /> <?= $e($t('clear_key')) ?>
 				</label>
 				<?php endif; ?>
-				<p class="help">La clé reste sur le serveur : elle n'est jamais envoyée au navigateur.</p>
+				<p class="help"><?= $e($t('key_help')) ?></p>
 			</div>
 		</div>
 
 		<div class="form-group">
-			<label class="group-name" for="hi_default_model">Modèle par défaut</label>
+			<label class="group-name" for="hi_default_model"><?= $e($t('default_model')) ?></label>
 			<div class="group-controls">
 				<select name="default_model" id="hi_default_model" class="w100">
 					<?php foreach ($options as $o): ?>
 					<option value="<?= $e($o['id']) ?>"<?= $o['id'] === $defaultModel ? ' selected="selected"' : '' ?>><?= $e($o['label']) ?></option>
 					<?php endforeach; ?>
 				</select>
-				<p class="help">Classés du moins cher au plus cher (coût en entrée). Chaque extension hi-* peut choisir un autre modèle.</p>
+				<p class="help"><?= $e($t('default_model_help')) ?></p>
 			</div>
 		</div>
 
 		<div class="form-group">
-			<label class="group-name" for="hi_language">Langue par défaut</label>
+			<label class="group-name" for="hi_language"><?= $e($t('default_language')) ?></label>
 			<div class="group-controls">
 				<select name="language" id="hi_language">
 					<?php foreach (HiCoreExtension::LANGUAGES as $code => $names): ?>
 					<option value="<?= $e($code) ?>"<?= $code === $this->defaultLanguage() ? ' selected="selected"' : '' ?>><?= $e($names[0]) ?></option>
 					<?php endforeach; ?>
 				</select>
-				<p class="help">Langue des résumés et langue cible par défaut des traductions.</p>
+				<p class="help"><?= $e($t('default_language_help')) ?></p>
 			</div>
 		</div>
 
 		<div class="form-group">
-			<label class="group-name" for="hi_timeout">Délai d'attente (s)</label>
+			<label class="group-name" for="hi_timeout"><?= $e($t('timeout')) ?></label>
 			<div class="group-controls">
 				<input type="number" name="timeout" id="hi_timeout" min="10" max="120" value="<?= $this->timeout() ?>" />
-				<p class="help">1min.ai coupe toute génération après 2 minutes. Ton hébergeur peut aussi limiter la durée des scripts PHP.</p>
+				<p class="help"><?= $e($t('timeout_help')) ?></p>
 			</div>
 		</div>
 
 		<div class="form-group">
-			<label class="group-name" for="hi_max_tokens">Tokens max par réponse</label>
+			<label class="group-name" for="hi_max_tokens"><?= $e($t('max_tokens')) ?></label>
 			<div class="group-controls">
 				<input type="number" name="max_tokens" id="hi_max_tokens" min="256" max="32768" step="256" value="<?= $this->maxTokens() ?>" />
-				<p class="help">Plafond de sortie. Seuls les tokens réellement produits sont facturés, mais 1min.ai réserve ce plafond avant de répondre.</p>
+				<p class="help"><?= $e($t('max_tokens_help')) ?></p>
 			</div>
 		</div>
 	</fieldset>
 
 	<fieldset>
-		<legend>Modèles disponibles et coûts</legend>
+		<legend><?= $e($t('legend_models')) ?></legend>
 		<p class="help">
-			<?= count($cache['ids']) > 0
-				? count($cache['ids']) . ' modèles disponibles pour ta clé (liste mise à jour le ' . $e(date('d/m/Y à H:i', $cache['fetched_at'])) . ').'
-				: 'Liste des modèles pas encore téléchargée : clique sur « Tester la connexion ».' ?>
-			Coûts en crédits 1min.ai pour 500 mots. « ? » = absent du barème ci-dessous.
+			<?= $e(count($cache['ids']) > 0
+				? $t('models_count', count($cache['ids']), date($t('date_time'), $cache['fetched_at']))
+				: $t('models_none')) ?>
+			<?= $e($t('models_help')) ?>
 		</p>
 		<div class="hi-table-wrap">
 			<table class="hi-table">
-				<thead><tr><th>Modèle</th><th>Entrée</th><th>Sortie</th><th>Contexte (mots)</th></tr></thead>
+				<thead><tr><th><?= $e($t('th_model')) ?></th><th><?= $e($t('th_input')) ?></th><th><?= $e($t('th_output')) ?></th><th><?= $e($t('th_context')) ?></th></tr></thead>
 				<tbody>
 				<?php foreach ($options as $o): $rate = $rates[$o['id']] ?? null; ?>
 					<tr<?= $o['id'] === $defaultModel ? ' class="hi-current"' : '' ?>>
@@ -103,47 +102,47 @@ $defaultModel = $this->defaultModel();
 		</div>
 
 		<div class="form-group">
-			<label class="group-name" for="hi_pricing">Barème des coûts</label>
+			<label class="group-name" for="hi_pricing"><?= $e($t('pricing')) ?></label>
 			<div class="group-controls">
 				<textarea name="pricing" id="hi_pricing" class="w100" rows="10" spellcheck="false"><?= $e($this->pricingCsv()) ?></textarea>
-				<p class="help">Une ligne par modèle : <code>id_modèle;entrée;sortie;contexte</code>. Ajoute « ~ » en fin de ligne pour un prix approximatif. Les identifiants sont ceux de la liste ci-dessus.</p>
+				<p class="help"><?= $t('pricing_help') ?></p>
 			</div>
 		</div>
 	</fieldset>
 
 	<fieldset>
-		<legend>Consommation estimée depuis le <?= $e(date('d/m/Y', strtotime($usage['since']) ?: time())) ?></legend>
+		<legend><?= $e($t('legend_usage', date($t('date'), strtotime($usage['since']) ?: time()))) ?></legend>
 		<?php if ($usage['models'] === []): ?>
-			<p class="help">Aucun appel enregistré pour l'instant.</p>
+			<p class="help"><?= $e($t('usage_none')) ?></p>
 		<?php else:
 			$total = ['calls' => 0, 'prompt' => 0, 'completion' => 0, 'credits' => 0.0]; ?>
 			<div class="hi-table-wrap">
 				<table class="hi-table">
-					<thead><tr><th>Modèle</th><th>Appels</th><th>Tokens entrée</th><th>Tokens sortie</th><th>Crédits ≈</th></tr></thead>
+					<thead><tr><th><?= $e($t('th_model')) ?></th><th><?= $e($t('th_calls')) ?></th><th><?= $e($t('th_tokens_in')) ?></th><th><?= $e($t('th_tokens_out')) ?></th><th><?= $e($t('th_credits')) ?></th></tr></thead>
 					<tbody>
 					<?php foreach ($usage['models'] as $model => $row):
 						foreach ($total as $k => $_) { $total[$k] += $row[$k]; } ?>
 						<tr><td><code><?= $e($model) ?></code></td><td><?= $row['calls'] ?></td><td><?= $num((float)$row['prompt']) ?></td><td><?= $num((float)$row['completion']) ?></td><td><?= $num($row['credits']) ?></td></tr>
 					<?php endforeach; ?>
 					</tbody>
-					<tfoot><tr><th>Total</th><th><?= $total['calls'] ?></th><th><?= $num((float)$total['prompt']) ?></th><th><?= $num((float)$total['completion']) ?></th><th><?= $num($total['credits']) ?></th></tr></tfoot>
+					<tfoot><tr><th><?= $e($t('total')) ?></th><th><?= $total['calls'] ?></th><th><?= $num((float)$total['prompt']) ?></th><th><?= $num((float)$total['completion']) ?></th><th><?= $num($total['credits']) ?></th></tr></tfoot>
 				</table>
 			</div>
-			<p class="help">Par extension :
+			<p class="help"><?= $e($t('per_extension')) ?>
 				<?php foreach ($usage['sources'] as $source => $row): ?>
-					<span class="hi-chip"><?= $e($source) ?> : <?= $row['calls'] ?> appels, ≈ <?= $num($row['credits']) ?> crédits</span>
+					<span class="hi-chip"><?= $e($t('source_chip', $source, $row['calls'], $num($row['credits']))) ?></span>
 				<?php endforeach; ?>
 			</p>
 		<?php endif; ?>
-		<p class="help">Estimation à partir des tokens renvoyés par 1min.ai (1 token ≈ 0,75 mot). Le solde exact est sur app.1min.ai.</p>
+		<p class="help"><?= $e($t('usage_help')) ?></p>
 	</fieldset>
 
 	<div class="form-group form-actions">
 		<div class="group-controls">
-			<button type="submit" class="btn btn-important" name="hi_action" value="save">Enregistrer</button>
-			<button type="submit" class="btn" name="hi_action" value="test">Tester la connexion et mettre à jour les modèles</button>
-			<button type="submit" class="btn" name="hi_action" value="reset_pricing">Barème par défaut</button>
-			<button type="submit" class="btn" name="hi_action" value="reset_usage">Remettre la consommation à zéro</button>
+			<button type="submit" class="btn btn-important" name="hi_action" value="save"><?= $e($t('save')) ?></button>
+			<button type="submit" class="btn" name="hi_action" value="test"><?= $e($t('test')) ?></button>
+			<button type="submit" class="btn" name="hi_action" value="reset_pricing"><?= $e($t('reset_pricing')) ?></button>
+			<button type="submit" class="btn" name="hi_action" value="reset_usage"><?= $e($t('reset_usage')) ?></button>
 		</div>
 	</div>
 </form>

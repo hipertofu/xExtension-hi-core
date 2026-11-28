@@ -54,19 +54,19 @@ final class Client {
 
 		$choice = is_array($data['choices'] ?? null) ? ($data['choices'][0] ?? null) : null;
 		if (!is_array($choice)) {
-			throw new ApiException('Réponse inattendue de 1min.ai (aucune réponse du modèle).');
+			throw new ApiException(\_t('ext.hi_core.api.no_choice'));
 		}
 		$message = is_array($choice['message'] ?? null) ? $choice['message'] : [];
 		$refusal = $message['refusal'] ?? null;
 		if (is_string($refusal) && trim($refusal) !== '') {
-			throw new ApiException('Le modèle a refusé de répondre : ' . trim($refusal));
+			throw new ApiException(\_t('ext.hi_core.api.refusal', trim($refusal)));
 		}
 		$content = is_string($message['content'] ?? null) ? trim($message['content']) : '';
 		$finish = is_string($choice['finish_reason'] ?? null) ? $choice['finish_reason'] : '';
 		if ($content === '') {
 			throw new ApiException($finish === 'length'
-				? 'Réponse vide : la limite de tokens a été atteinte avant la fin. Augmente « Tokens max » ou choisis un autre modèle.'
-				: 'Le modèle a renvoyé une réponse vide.');
+				? \_t('ext.hi_core.api.empty_length')
+				: \_t('ext.hi_core.api.empty'));
 		}
 		$usage = is_array($data['usage'] ?? null) ? $data['usage'] : [];
 
@@ -85,10 +85,10 @@ final class Client {
 	 */
 	private function request(string $method, string $path, ?array $payload, int $timeout): array {
 		if (!function_exists('curl_init')) {
-			throw new ApiException('L\'extension PHP « curl » est absente du serveur.');
+			throw new ApiException(\_t('ext.hi_core.api.no_curl'));
 		}
 		if ($this->apiKey === '') {
-			throw new ApiException('Clé API 1min.ai manquante : renseigne-la dans la configuration de hi-core.');
+			throw new ApiException(\_t('ext.hi_core.error.no_key'));
 		}
 
 		$headers = [
@@ -97,7 +97,7 @@ final class Client {
 		];
 		$ch = curl_init(self::BASE_URL . $path);
 		if ($ch === false) {
-			throw new ApiException('Impossible d\'initialiser la connexion vers 1min.ai.');
+			throw new ApiException(\_t('ext.hi_core.api.curl_init'));
 		}
 		$options = [
 			CURLOPT_RETURNTRANSFER => true,
@@ -110,7 +110,7 @@ final class Client {
 			try {
 				$body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
 			} catch (\JsonException $e) {
-				throw new ApiException('Impossible d\'encoder la requête : ' . $e->getMessage());
+				throw new ApiException(\_t('ext.hi_core.api.encode', $e->getMessage()));
 			}
 			$options[CURLOPT_POST] = true;
 			$options[CURLOPT_POSTFIELDS] = $body;
@@ -127,9 +127,9 @@ final class Client {
 
 		if (!is_string($raw) || $errno !== 0) {
 			if ($errno === CURLE_OPERATION_TIMEDOUT) {
-				throw new ApiException("Pas de réponse de 1min.ai après {$timeout} s. Essaie un modèle plus rapide (mini, flash, nano).");
+				throw new ApiException(\_t('ext.hi_core.api.timeout', $timeout));
 			}
-			throw new ApiException('Connexion à 1min.ai impossible : ' . ($error !== '' ? $error : 'erreur inconnue'));
+			throw new ApiException(\_t('ext.hi_core.api.connect', $error !== '' ? $error : \_t('ext.hi_core.api.unknown_error')));
 		}
 
 		$data = json_decode($raw, true);
@@ -141,15 +141,15 @@ final class Client {
 				$message = $data['message'];
 			}
 			$hint = match (true) {
-				$status === 401, $status === 403 => ' — vérifie la clé API dans hi-core.',
-				$status === 429 => ' — crédits insuffisants ou trop de requêtes (60/min).',
-				$status === 400 => ' — ce modèle n\'accepte peut-être pas cette requête, essaie-en un autre.',
+				$status === 401, $status === 403 => \_t('ext.hi_core.api.hint_auth'),
+				$status === 429 => \_t('ext.hi_core.api.hint_429'),
+				$status === 400 => \_t('ext.hi_core.api.hint_400'),
 				default => '',
 			};
-			throw new ApiException("1min.ai a répondu {$status} : {$message}{$hint}");
+			throw new ApiException(\_t('ext.hi_core.api.status', $status, $message, $hint));
 		}
 		if (!is_array($data)) {
-			throw new ApiException('Réponse illisible de 1min.ai.');
+			throw new ApiException(\_t('ext.hi_core.api.unreadable'));
 		}
 		return $data;
 	}

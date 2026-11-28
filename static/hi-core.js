@@ -1,4 +1,4 @@
-/* hi-core : outils partagés par les extensions hi-* (1min.ai) */
+/* hi-core: tools shared by the hi-* extensions (1min.ai) */
 (function () {
 	'use strict';
 
@@ -8,6 +8,17 @@
 
 	function core() {
 		return window.context?.extensions?.hi_core || null;
+	}
+
+	/** Replaces each %s with the next argument (texts come from the extension i18n files). */
+	function format(text, args) {
+		let i = 0;
+		return String(text).replace(/%s/g, () => String(args[i++] ?? ''));
+	}
+
+	function t(key, ...args) {
+		const text = core()?.i18n?.[key];
+		return text === undefined ? key : format(text, args);
 	}
 
 	function esc(text) {
@@ -107,7 +118,7 @@
 				body,
 			});
 		} catch {
-			throw new Error('Serveur FreshRSS injoignable.');
+			throw new Error(t('unreachable'));
 		}
 		let json = null;
 		try {
@@ -119,7 +130,7 @@
 			if (json && typeof json.error === 'string') {
 				throw new Error(json.error);
 			}
-			throw new Error(`Erreur du serveur (HTTP ${response.status}). La durée maximale des scripts PHP de l'hébergeur a peut-être été dépassée : essaie un modèle plus rapide.`);
+			throw new Error(t('server_error', response.status));
 		}
 		return json;
 	}
@@ -205,7 +216,7 @@
 	function modelSelect(selected) {
 		const select = document.createElement('select');
 		select.className = 'hi-select hi-model';
-		select.title = 'Modèle 1min.ai (coût en crédits pour 500 mots)';
+		select.title = t('model_title');
 		const models = core()?.models || [];
 		let found = false;
 		for (const m of models) {
@@ -231,7 +242,7 @@
 	function languageSelect(codes, selected) {
 		const select = document.createElement('select');
 		select.className = 'hi-select hi-lang';
-		select.title = 'Langue';
+		select.title = t('language_title');
 		const names = core()?.languages || {};
 		for (const code of codes) {
 			const opt = document.createElement('option');
@@ -244,18 +255,23 @@
 	}
 
 	function number(value) {
-		return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value);
+		const options = { maximumFractionDigits: value < 10 ? 1 : 0 };
+		try {
+			return new Intl.NumberFormat(t('locale'), options).format(value);
+		} catch {
+			return new Intl.NumberFormat(undefined, options).format(value);
+		}
 	}
 
-	/** "gpt-4.1-mini · 1 234 + 210 tokens · ≈ 3,1 crédits" */
+	/** "gpt-4.1-mini · 1,234 + 210 tokens · ≈ 3.1 credits" */
 	function meta(data) {
 		const parts = [data.model];
 		if (data.prompt_tokens || data.completion_tokens) {
-			parts.push(`${number(data.prompt_tokens || 0)} + ${number(data.completion_tokens || 0)} tokens`);
+			parts.push(t('tokens', number(data.prompt_tokens || 0), number(data.completion_tokens || 0)));
 		}
-		parts.push(typeof data.credits === 'number' ? `≈ ${number(data.credits)} crédits` : 'coût inconnu');
-		if (data.source === 'article') parts.push('texte complet de la page');
-		if (data.cached) parts.push('déjà calculé, gratuit');
+		parts.push(typeof data.credits === 'number' ? t('credits', number(data.credits)) : t('cost_unknown'));
+		if (data.source === 'article') parts.push(t('full_page'));
+		if (data.cached) parts.push(t('cached'));
 		return parts.join(' · ');
 	}
 
@@ -301,7 +317,7 @@
 		}
 	}
 
-	window.HiCore = { core, esc, markdown, post, copy, entryId, bar, panel, button, flash, modelSelect, languageSelect, meta, eachEntry };
+	window.HiCore = { core, t, format, esc, markdown, post, copy, entryId, bar, panel, button, flash, modelSelect, languageSelect, meta, eachEntry };
 
 	if (window.context?.extensions) {
 		start();
