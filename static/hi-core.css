@@ -1,0 +1,137 @@
+/* hi-core : styles partagés des extensions hi-* */
+.hi-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .4rem;
+	margin: .5rem 0 .75rem;
+}
+
+.hi-bar .hi-btn,
+.hi-panel .hi-btn {
+	margin: 0;
+	padding: .25rem .65rem;
+	font-size: .9em;
+}
+
+.hi-select {
+	max-width: 22rem;
+	padding: .2rem .4rem;
+	font-size: .9em;
+}
+
+.hi-panel {
+	margin: 0 0 1rem;
+	padding: .75rem 1rem;
+	border: 1px solid rgba(127, 127, 127, .35);
+	border-left: 4px solid var(--accent, #6a5acd);
+	border-radius: 6px;
+	background: rgba(106, 90, 205, .06);
+	background: color-mix(in srgb, var(--accent, #6a5acd) 7%, transparent);
+}
+
+.hi-panel-translate {
+	border-left-color: #2e8b57;
+	background: rgba(46, 139, 87, .06);
+	background: color-mix(in srgb, #2e8b57 8%, transparent);
+}
+
+.hi-panel-head,
+.hi-panel-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .4rem;
+}
+
+.hi-panel-head {
+	margin-bottom: .5rem;
+}
+
+.hi-panel-title {
+	font-weight: bold;
+	margin-right: auto;
+}
+
+.hi-panel-body {
+	line-height: 1.55;
+}
+
+.hi-panel-body > :first-child {
+	margin-top: 0;
+}
+
+.hi-panel-body > :last-child {
+	margin-bottom: 0;
+}
+
+.hi-panel-foot {
+	margin-top: .6rem;
+	font-size: .85em;
+	opacity: .8;
+}
+
+.hi-meta {
+	margin-right: auto;
+}
+
+.hi-error {
+	color: #c0392b;
+}
+
+.hi-loading::after {
+	content: " …";
+	animation: hi-blink 1s steps(2, start) infinite;
+}
+
+@keyframes hi-blink {
+	to { visibility: hidden; }
+}
+
+/* page de configuration */
+.hi-config .hi-table-wrap {
+	max-height: 22rem;
+	overflow: auto;
+	margin: .5rem 0 1rem;
+}
+
+.hi-table {
+	border-collapse: collapse;
+	width: 100%;
+	font-size: .9em;
+}
+
+.hi-table th,
+.hi-table td {
+	padding: .25rem .5rem;
+	border-bottom: 1px solid rgba(127, 127, 127, .25);
+	text-align: left;
+}
+
+.hi-table td:not(:first-child),
+.hi-table th:not(:first-child) {
+	text-align: right;
+}
+
+.hi-table tr.hi-current td {
+	font-weight: bold;
+}
+
+.hi-chip {
+	display: inline-block;
+	margin: .15rem .3rem .15rem 0;
+	padding: .1rem .5rem;
+	border-radius: 1rem;
+	background: rgba(127, 127, 127, .15);
+}
+
+.hi-config textarea {
+	font-family: monospace;
+	font-size: .85em;
+}
+
+.hi-config .hi-checks {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+	gap: .2rem .8rem;
+}
