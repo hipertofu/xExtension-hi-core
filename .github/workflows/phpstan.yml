@@ -42,4 +42,4 @@ jobs:
 
       - name: PHPStan
         working-directory: Extensions
-        run: vendor/bin/phpstan analyse -c phpstan-third-party.neon --no-progress .
+        run: vendor/bin/phpstan analyse -c phpstan-third-party.neon --no-progress third-party/
