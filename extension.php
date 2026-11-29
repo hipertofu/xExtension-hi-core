@@ -236,10 +236,40 @@ final class HiCoreExtension extends Minz_Extension {
 		];
 	}
 
+	/**
+	 * Runs $run under a lock of this extension's files: shared to read, exclusive to change them,
+	 * so that two requests at the same time neither lose an update nor read a file being written.
+	 * @template T
+	 * @param callable():T $run
+	 * @return T
+	 */
+	private function locked(bool $write, callable $run): mixed {
+		$dir = $this->getExtensionUserPath();
+		if (!is_dir($dir)) {
+			@mkdir($dir, 0777, true);
+		}
+		$handle = @fopen($dir . '/.lock', 'c');
+		if ($handle === false) {
+			return $run();
+		}
+		flock($handle, $write ? LOCK_EX : LOCK_SH);
+		try {
+			return $run();
+		} finally {
+			flock($handle, LOCK_UN);
+			fclose($handle);
+		}
+	}
+
 	// ------------------------------------------------------------------- usage
 
 	/** @return array{since:string,models:array<string,array{calls:int,prompt:int,completion:int,credits:float}>,sources:array<string,array{calls:int,prompt:int,completion:int,credits:float}>} */
 	public function usage(): array {
+		return $this->locked(false, fn (): array => $this->usageUnlocked());
+	}
+
+	/** @return array{since:string,models:array<string,array{calls:int,prompt:int,completion:int,credits:float}>,sources:array<string,array{calls:int,prompt:int,completion:int,credits:float}>} */
+	private function usageUnlocked(): array {
 		$raw = $this->getFile(self::USAGE_FILE);
 		$data = is_string($raw) ? json_decode($raw, true) : null;
 		$clean = static function (mixed $rows): array {
@@ -267,16 +297,18 @@ final class HiCoreExtension extends Minz_Extension {
 
 	private function recordUsage(string $source, string $model, int $prompt, int $completion, ?float $credits): void {
 		try {
-			$usage = $this->usage();
-			foreach (['models' => $model, 'sources' => $source] as $group => $key) {
-				$row = $usage[$group][$key] ?? ['calls' => 0, 'prompt' => 0, 'completion' => 0, 'credits' => 0.0];
-				$row['calls']++;
-				$row['prompt'] += $prompt;
-				$row['completion'] += $completion;
-				$row['credits'] += $credits ?? 0.0;
-				$usage[$group][$key] = $row;
-			}
-			$this->saveFile(self::USAGE_FILE, (string)json_encode($usage, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+			$this->locked(true, function () use ($source, $model, $prompt, $completion, $credits): void {
+				$usage = $this->usageUnlocked();
+				foreach (['models' => $model, 'sources' => $source] as $group => $key) {
+					$row = $usage[$group][$key] ?? ['calls' => 0, 'prompt' => 0, 'completion' => 0, 'credits' => 0.0];
+					$row['calls']++;
+					$row['prompt'] += $prompt;
+					$row['completion'] += $completion;
+					$row['credits'] += $credits ?? 0.0;
+					$usage[$group][$key] = $row;
+				}
+				$this->saveFile(self::USAGE_FILE, (string)json_encode($usage, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+			});
 		} catch (\Throwable $e) {
 			Minz_Log::warning('hi-core: could not save the usage (' . $e->getMessage() . ')');
 		}
@@ -406,10 +438,23 @@ final class HiCoreExtension extends Minz_Extension {
 		parent::handleConfigureAction();
 		if (!Minz_Request::isPost()) {
 			if ($this->isReady() && $this->modelsAreStale()) {
-				try {
-					$this->refreshModels();
-				} catch (\Throwable $e) {
-					// shown on demand with the "test" button
+				$refresh = function (): void {
+					try {
+						$this->refreshModels();
+					} catch (\Throwable $e) {
+						// shown on demand with the "test" button
+					}
+				};
+				if ($this->cachedModelIds()['ids'] === []) {
+					$refresh();	// No list yet: the page needs one now.
+				} else {
+					// An old list exists: show it and refresh once the page is sent, so a slow API never delays it.
+					register_shutdown_function(static function () use ($refresh): void {
+						if (function_exists('fastcgi_finish_request')) {
+							fastcgi_finish_request();
+						}
+						$refresh();
+					});
 				}
 			}
 			return;
