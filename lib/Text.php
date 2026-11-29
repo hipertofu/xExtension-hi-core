@@ -105,13 +105,7 @@ final class Text {
 			return '';
 		}
 		for ($redirect = 0; $redirect <= self::MAX_REDIRECTS; $redirect++) {
-			$parts = parse_url($url);
-			$scheme = strtolower((string)($parts['scheme'] ?? ''));
-			$host = (string)($parts['host'] ?? '');
-			if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
-				throw new \RuntimeException('not an HTTP address');
-			}
-			$port = isset($parts['port']) ? (int)$parts['port'] : ($scheme === 'https' ? 443 : 80);
+			[$url, $host, $port] = self::cleanUrl($url);
 			$ip = self::publicIp($host);
 
 			$body = '';
@@ -141,7 +135,13 @@ final class Text {
 			$status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 			$location = curl_getinfo($ch, CURLINFO_REDIRECT_URL);
 			$type = strtolower((string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE));
+			$used = (string)curl_getinfo($ch, CURLINFO_PRIMARY_IP);
 			unset($ch);
+
+			if ($used !== '' && @inet_pton($used) !== @inet_pton($ip)) {
+				// cURL reached another address than the one checked: drop the answer.
+				throw new \RuntimeException('non-public address refused');
+			}
 
 			if (in_array($status, [301, 302, 303, 307, 308], true) && is_string($location) && $location !== '') {
 				$url = $location;
@@ -158,6 +158,39 @@ final class Text {
 		throw new \RuntimeException('too many redirects');
 	}
 
+	/**
+	 * Checks an address and rebuilds it from its checked parts, so that cURL requests exactly what was checked.
+	 * @return array{0:string,1:string,2:int} [rebuilt URL, host, port]
+	 */
+	private static function cleanUrl(string $url): array {
+		// Spaces, control characters and backslashes can be read differently by PHP and cURL: refuse them.
+		if (preg_match('/[\x00-\x20\x7f\\\\]/', $url) === 1) {
+			throw new \RuntimeException('bad address');
+		}
+		$parts = parse_url($url);
+		if ($parts === false) {
+			throw new \RuntimeException('bad address');
+		}
+		$scheme = strtolower((string)($parts['scheme'] ?? ''));
+		$host = strtolower((string)($parts['host'] ?? ''));
+		if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
+			throw new \RuntimeException('not an HTTP address');
+		}
+		// No "user:password@" part, and a host made of host characters only.
+		if (isset($parts['user']) || isset($parts['pass'])
+			|| preg_match('/^(?:[^\/@?#:\[\]]+|\[[0-9a-f:.]+\])$/', $host) !== 1) {
+			throw new \RuntimeException('bad address');
+		}
+		$port = isset($parts['port']) ? (int)$parts['port'] : ($scheme === 'https' ? 443 : 80);
+		if ($port < 1 || $port > 65535) {
+			throw new \RuntimeException('bad address');
+		}
+		$clean = $scheme . '://' . $host . (isset($parts['port']) ? ':' . $port : '')
+			. (($parts['path'] ?? '') !== '' ? $parts['path'] : '/')
+			. (isset($parts['query']) ? '?' . $parts['query'] : '');
+		return [$clean, $host, $port];
+	}
+
 	private static function publicIp(string $host): string {
 		$host = trim($host, '[]');
 		if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
@@ -168,8 +201,11 @@ final class Text {
 		if ($ips === []) {
 			throw new \RuntimeException('unknown domain name');
 		}
+		// Non-global ranges (RFC 6890) too, when PHP knows them (8.2 and later).
+		$flags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+			| (defined('FILTER_FLAG_GLOBAL_RANGE') ? (int)constant('FILTER_FLAG_GLOBAL_RANGE') : 0);
 		foreach ($ips as $ip) {
-			if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+			if (filter_var($ip, FILTER_VALIDATE_IP, $flags) === false) {
 				throw new \RuntimeException('non-public address refused');
 			}
 		}

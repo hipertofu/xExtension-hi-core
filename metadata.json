@@ -2,7 +2,7 @@
 	"name": "hi-core",
 	"author": "hipertofu",
 	"description": "Shared base for the hi-* extensions: 1min.ai API key, model choice with costs, default language and usage tracking. — Base commune des extensions hi-* : clé API 1min.ai, choix des modèles avec leurs coûts, langue par défaut et suivi de la consommation.",
-	"version": "1.1.0",
+	"version": "1.1.1",
 	"entrypoint": "HiCore",
 	"type": "user"
 }
