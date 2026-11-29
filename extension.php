@@ -107,10 +107,6 @@ final class HiCoreExtension extends Minz_Extension {
 		return preg_match('#^[A-Za-z0-9][A-Za-z0-9._/:-]{0,99}$#', $model) === 1;
 	}
 
-	public static function languageLabel(string $code): string {
-		return self::LANGUAGES[$code][0] ?? $code;
-	}
-
 	public static function languagePromptName(string $code): string {
 		return self::LANGUAGES[$code][1] ?? 'English';
 	}
